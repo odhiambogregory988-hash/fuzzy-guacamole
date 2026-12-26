@@ -1,0 +1,150 @@
+import { FIELD_RULES, OFFICERS, UNITS } from '../data/seed';
+import { getChanges, getLog, getOfficer, getStudents, missingEntries, pendingCount } from '../state/store';
+import { reportHTML, studentHTML, unitHTML } from './reports';
+import { $, empty, esc, fmtTime, pill, table } from './html';
+
+export type View = 'dashboard' | 'student' | 'unit' | 'missing' | 'approvals' | 'activity';
+
+const TITLES: Record<View, string> = {
+  dashboard: 'Dashboard',
+  student: 'Search by reg number',
+  unit: 'Search by unit',
+  missing: 'Missing marks',
+  approvals: 'Approvals',
+  activity: 'Activity log',
+};
+
+let current: View = 'dashboard';
+
+export function setView(view: View): void {
+  current = view;
+  document.querySelectorAll<HTMLElement>('[data-view-panel]').forEach((el) => {
+    el.hidden = el.dataset.viewPanel !== view;
+  });
+  document.querySelectorAll<HTMLElement>('.nav-btn[data-go]').forEach((b) => {
+    b.setAttribute('aria-current', b.dataset.go === view ? 'page' : 'false');
+  });
+  $('#pageTitle').textContent = TITLES[view];
+  renderAll();
+}
+
+export function initUnits(): void {
+  $<HTMLSelectElement>('#unitSel').innerHTML = Object.keys(UNITS)
+    .map((u) => `<option value="${esc(u)}">${esc(u)} · ${esc(UNITS[u])}</option>`)
+    .join('');
+  $<HTMLSelectElement>('#officer').innerHTML = OFFICERS.map(
+    (o) => `<option value="${esc(o.name)}">${esc(o.name)} (${esc(o.role)})</option>`,
+  ).join('');
+  $<HTMLSelectElement>('#officer').value = getOfficer();
+}
+
+export function renderAll(): void {
+  const pending = pendingCount();
+  const badge = $('#badgeAppr');
+  badge.textContent = String(pending);
+  badge.hidden = pending === 0;
+
+  const miss = missingEntries();
+  $('#stGaps').textContent = String(new Set(miss.map((m) => m.reg)).size);
+  $('#stGapsSub').textContent = `of ${getStudents().length} students`;
+  $('#stMiss').textContent = String(miss.length);
+  $('#stPend').textContent = String(pending);
+  $('#stDone').textContent = String(getChanges().filter((c) => c.status === 'approved').length);
+
+  switch (current) {
+    case 'student': {
+      const reg = $<HTMLInputElement>('#regIn').value.trim();
+      $('#studentOut').innerHTML = reg
+        ? `<div class="panel-inner">${studentHTML(reg)}</div>`
+        : empty('Enter a registration number to see every unit and its marks.');
+      break;
+    }
+    case 'unit':
+      $('#unitOut').innerHTML = `<div class="panel-inner">${unitHTML($<HTMLSelectElement>('#unitSel').value)}</div>`;
+      break;
+    case 'missing':
+      $('#missingOut').innerHTML = missingHTML();
+      break;
+    case 'approvals':
+      $('#approvalsOut').innerHTML = approvalsHTML();
+      break;
+    case 'activity':
+      $('#activityOut').innerHTML = activityHTML();
+      break;
+    case 'dashboard':
+      break;
+  }
+}
+
+function missingHTML(): string {
+  const rows = missingEntries().map((m) => [
+    `<span class="num">${esc(m.reg)}</span>`,
+    esc(m.name),
+    esc(m.unit),
+    pill(m.part, 'miss'),
+  ]);
+  return `${reportHTML()}<h3 class="sub">Every missing entry</h3>${
+    rows.length ? table(['Reg number', 'Name', 'Unit', 'Missing'], rows) : empty('No missing entries.')
+  }`;
+}
+
+function approvalsHTML(): string {
+  const all = getChanges();
+  const pending = all.filter((c) => c.status === 'pending');
+  const decided = all.filter((c) => c.status !== 'pending').slice().reverse();
+
+  let html = `<p class="muted">Approving as <b>${esc(getOfficer())}</b>. The assistant drafts changes, but a person must approve each one before it is recorded.</p>`;
+  if (pending.length === 0) html += empty('Nothing is waiting for approval.');
+  for (const c of pending) {
+    html += `<article class="card-act" aria-label="Change ${c.id}">
+      <div class="row-actions">${pill('Waiting for approval', 'pend')}<span class="muted">Drafted by ${esc(c.requestedBy)} · ${fmtTime(c.requestedAt)}</span></div>
+      <h3>${esc(c.studentName)} <span class="muted num">${esc(c.reg)}</span></h3>
+      <p class="muted">${esc(c.unit)} · ${esc(UNITS[c.unit] ?? '')}</p>
+      <div class="diff">${esc(c.unit)} · ${FIELD_RULES[c.field].label}: ${c.before ?? 'blank'} → ${c.after}</div>
+      <p class="muted">Reason: ${esc(c.reason)}</p>
+      <label class="check"><input type="checkbox" data-confirm="${c.id}" /> I have checked this against the lecturer's mark sheet.</label>
+      <div class="row-actions">
+        <button class="btn" type="button" data-approve="${c.id}" disabled>Approve and record</button>
+        <button class="btn danger" type="button" data-reject="${c.id}">Reject</button>
+      </div>
+    </article>`;
+  }
+
+  if (decided.length) {
+    const statusPill: Record<string, string> = {
+      approved: pill('Approved', 'ok'),
+      blocked: pill('Blocked', 'miss'),
+      rejected: pill('Rejected', 'info'),
+    };
+    html += `<h3 class="sub">Decided</h3>${table(
+      ['Student', 'Unit', 'Change', 'Status', 'Decided by'],
+      decided.map((c) => [
+        `${esc(c.studentName)}<br><span class="muted num">${esc(c.reg)}</span>`,
+        esc(c.unit),
+        `${FIELD_RULES[c.field].label}: ${c.before ?? 'blank'} → ${c.after}`,
+        statusPill[c.status] ?? '',
+        `${esc(c.decidedBy ?? '')}<br><span class="muted">${c.decidedAt ? fmtTime(c.decidedAt) : ''}</span>`,
+      ]),
+    )}`;
+  }
+  return html;
+}
+
+function activityHTML(): string {
+  const entries = getLog();
+  if (entries.length === 0) return empty('No activity yet.');
+  return `${table(
+    ['Time', 'Who', 'What happened', 'Detail', 'Outcome'],
+    entries.map((e) => [`<span class="num">${fmtTime(e.at)}</span>`, esc(e.actor), esc(e.action), esc(e.detail), esc(e.outcome)]),
+  )}<p class="muted note">This log is kept for this session. Reloading the page restores the demo data.</p>`;
+}
+
+let toastTimer = 0;
+export function toast(message: string): void {
+  const el = $('#toast');
+  el.textContent = message;
+  el.classList.add('show');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el.classList.remove('show'), 3200);
+}
+

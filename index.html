@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Maseno University · Examinations AI Employee (demo)</title>
+  <link rel="icon" href="/maseno-logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <canvas id="stage" class="stage-canvas" aria-hidden="true"></canvas>
+
+  <div class="page">
+    <header class="site-header">
+      <div class="utility">
+        <span>Staff portal</span>
+        <a href="#workspace">Help desk</a>
+        <a href="#workspace">Results policy</a>
+      </div>
+      <div class="masthead">
+        <a class="brand" href="#top">
+          <img src="/maseno-logo.svg" alt="Maseno University" width="44" height="44" />
+          <span><b>Maseno University</b><small>Examinations Office</small></span>
+        </a>
+        <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="mainNav">Menu</button>
+        <nav id="mainNav" class="main-nav" aria-label="Exam office">
+          <button class="nav-btn" type="button" data-go="dashboard" aria-current="page">Dashboard</button>
+          <button class="nav-btn" type="button" data-go="student" aria-current="false">Search by reg no.</button>
+          <button class="nav-btn" type="button" data-go="unit" aria-current="false">Search by unit</button>
+          <button class="nav-btn" type="button" data-go="missing" aria-current="false">Missing marks</button>
+          <button class="nav-btn" type="button" data-go="approvals" aria-current="false">Approvals <span class="badge" id="badgeAppr" hidden>0</span></button>
+          <button class="nav-btn" type="button" data-go="activity" aria-current="false">Activity log</button>
+        </nav>
+        <label class="signin">Officer
+          <select id="officer" aria-label="Signed in officer"></select>
+        </label>
+      </div>
+    </header>
+
+    <main id="top">
+      <section id="story" class="story" aria-labelledby="storyTitle">
+        <div class="story-stage">
+          <div class="copy copy-hero" data-from="0" data-to="0.36">
+            <p class="kicker">Examinations Office · Semester I 2026/2027</p>
+            <h1 id="storyTitle">Missing marks, found before the queue forms.</h1>
+            <p class="lede">Ask in plain English. The assistant searches every result and lays out the gaps in a table. Nothing changes until an officer approves it.</p>
+          </div>
+          <div class="copy" data-from="0.36" data-to="0.7">
+            <p class="kicker">Search</p>
+            <h2>By registration number, or by unit.</h2>
+            <p class="lede">Each part of the instrument opens a different tool. Hold the lens to scan every record.</p>
+          </div>
+          <div class="copy" data-from="0.7" data-to="1">
+            <p class="kicker">Approval</p>
+            <h2>The assistant drafts. An officer decides.</h2>
+            <p class="lede">Every drafted change waits in the queue, and every decision is written to the activity log.</p>
+          </div>
+
+          <div class="controls">
+            <button id="holdBtn" class="hold" type="button" aria-describedby="holdHelp">
+              <svg viewBox="0 0 44 44" aria-hidden="true">
+                <circle class="ring-bg" cx="22" cy="22" r="17" />
+                <circle id="ringFg" class="ring-fg" cx="22" cy="22" r="17" />
+              </svg>
+              <span>Hold to scan</span>
+            </button>
+            <button id="takeApart" class="ghost" type="button" aria-pressed="false">Take apart</button>
+            <button id="blueprint" class="ghost" type="button" aria-pressed="false">Blueprint view</button>
+            <span id="holdHelp" class="sr">Hold the button for about a second to scan all records for missing marks.</span>
+          </div>
+
+          <div id="labels" class="labels"></div>
+          <svg id="leaders" class="leaders" aria-hidden="true"></svg>
+        </div>
+      </section>
+
+      <section id="workspace" class="workspace" aria-label="Exam office workspace">
+        <div class="ws">
+          <div class="ws-head">
+            <div>
+              <p class="kicker">Workspace</p>
+              <h2 id="pageTitle">Dashboard</h2>
+            </div>
+            <p class="muted">Demo records only. Nothing here changes a real result.</p>
+          </div>
+
+          <section data-view-panel="dashboard" class="panel">
+            <div class="stats">
+              <div class="stat"><b id="stGaps">0</b><span>Students with a gap</span><small id="stGapsSub"></small></div>
+              <div class="stat"><b id="stMiss">0</b><span>Missing entries</span></div>
+              <div class="stat"><b id="stPend">0</b><span>Waiting for approval</span></div>
+              <div class="stat"><b id="stDone">0</b><span>Changes approved</span></div>
+            </div>
+
+            <h3>Ask the assistant</h3>
+            <form id="askForm" class="ask-row" role="search">
+              <label class="sr" for="askIn">Ask the assistant</label>
+              <input id="askIn" type="text" autocomplete="off" placeholder="For example: Show students with missing marks in BIT 201" />
+              <button class="btn" type="submit">Ask</button>
+            </form>
+            <div class="chips" aria-label="Suggested questions">
+              <button class="chip" type="button" data-chip="Show students with missing marks in BIT 201">Missing marks in BIT 201</button>
+              <button class="chip" type="button" data-chip="Check reg number MSU/BIT/21/001, which units are missing?">Check MSU/BIT/21/001</button>
+              <button class="chip" type="button" data-chip="Generate a missing marks report for this semester">Semester report</button>
+              <button class="chip" type="button" data-chip="Enter 18 as CAT for MSU/BIT/21/004 in BIT 204">Propose a CAT mark</button>
+            </div>
+            <div id="chat" class="chat" aria-live="polite">
+              <div class="bot">
+                <p>Good day. I can find missing marks by unit or by registration number, build a semester report, and draft mark changes for approval.</p>
+                <p class="muted">I never save a change myself. Every change goes to the Approvals queue first. Press <kbd>/</kbd> to ask a question.</p>
+              </div>
+            </div>
+          </section>
+
+          <section data-view-panel="student" class="panel" hidden>
+            <div class="form-row">
+              <label for="regIn">Registration number</label>
+              <input id="regIn" type="text" placeholder="e.g. MSU/BIT/21/001" autocomplete="off" />
+            </div>
+            <div id="studentOut"></div>
+          </section>
+
+          <section data-view-panel="unit" class="panel" hidden>
+            <div class="form-row">
+              <label for="unitSel">Unit</label>
+              <select id="unitSel"></select>
+            </div>
+            <div id="unitOut"></div>
+          </section>
+
+          <section data-view-panel="missing" class="panel" hidden>
+            <div id="missingOut"></div>
+          </section>
+
+          <section data-view-panel="approvals" hidden>
+            <div id="approvalsOut"></div>
+          </section>
+
+          <section data-view-panel="activity" hidden>
+            <div id="activityOut"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Maseno University Examinations Office · Demo prototype with fake data.</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
