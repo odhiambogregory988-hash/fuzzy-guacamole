@@ -119,9 +119,18 @@ export function startStage(o: StageOptions): Stage {
     camera.aspect = size.w / size.h;
     camera.updateProjectionMatrix();
     o.leaderLayer.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
+    // Place each label box on its row, then attach its leader line to the box edge, mid-height.
+    for (const row of labelRows) {
+      const ly = size.h * (0.34 + row.def.row * 0.22);
+      row.button.style.top = `${ly}px`;
+      row.ax = row.def.side === 'left' ? row.button.offsetLeft + row.button.offsetWidth : row.button.offsetLeft;
+      row.line.setAttribute('x1', String(row.ax));
+      row.line.setAttribute('y1', String(ly));
+    }
   };
 
   // Labels are DOM elements, so they stay keyboard-accessible.
+  const partByKey = new Map(loupe.parts.map((p) => [p.key, p]));
   const labelRows = LABELS.map((def) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -132,8 +141,18 @@ export function startStage(o: StageOptions): Stage {
     const line = document.createElementNS(SVG_NS, 'line');
     line.setAttribute('class', 'leader');
     o.leaderLayer.append(line);
-    return { def, button, line };
+    return { def, button, line, part: partByKey.get(def.key), ax: 0 };
   });
+
+  // Labels show only in the apart beat, and never on phones (CSS hides them under 760 px).
+  const narrow = window.matchMedia('(max-width: 760px)');
+  let labelsShown = false;
+  const setLabelsShown = (on: boolean): void => {
+    if (on === labelsShown) return;
+    labelsShown = on;
+    o.labelLayer.classList.toggle('show', on);
+    o.leaderLayer.classList.toggle('show', on);
+  };
 
   // Cursor drives the studio and the object's tilt
   let targetPX = 0;
@@ -165,20 +184,13 @@ export function startStage(o: StageOptions): Stage {
   const tmp = new THREE.Vector3();
   const damp = (k: number, dt: number): number => (o.reduced ? 1 : 1 - Math.exp(-dt * k));
 
+  // Runs only while labels are visible: the story is on screen, the apart beat is active and the screen is wide.
   const updateLabels = (): void => {
-    for (const { def, button, line } of labelRows) {
-      const part = loupe.parts.find((p) => p.key === def.key);
-      if (!part) continue;
-      part.mesh.getWorldPosition(tmp).project(camera);
-      const sx = (tmp.x * 0.5 + 0.5) * size.w;
-      const sy = (-tmp.y * 0.5 + 0.5) * size.h;
-      const ly = size.h * (0.34 + def.row * 0.22);
-      const ax = def.side === 'left' ? 250 : size.w - 250;
-      button.style.top = `${ly}px`;
-      line.setAttribute('x1', String(ax));
-      line.setAttribute('y1', String(ly));
-      line.setAttribute('x2', sx.toFixed(1));
-      line.setAttribute('y2', sy.toFixed(1));
+    for (const row of labelRows) {
+      if (!row.part) continue;
+      row.part.mesh.getWorldPosition(tmp).project(camera);
+      row.line.setAttribute('x2', ((tmp.x * 0.5 + 0.5) * size.w).toFixed(1));
+      row.line.setAttribute('y2', ((-tmp.y * 0.5 + 0.5) * size.h).toFixed(1));
     }
   };
 
@@ -188,7 +200,11 @@ export function startStage(o: StageOptions): Stage {
     last = now;
 
     const raw = o.progress();
-    if (raw > 1.02) return; // story is off screen: skip the GPU work
+    if (raw > 1.02) {
+      // story is off screen: skip the GPU work and hide the labels
+      setLabelsShown(false);
+      return;
+    }
 
     const cue = sampleCue(Math.min(1, Math.max(0, raw)));
     const k = damp(5, dt);
@@ -226,7 +242,9 @@ export function startStage(o: StageOptions): Stage {
     camera.lookAt(0, live.targetY, 0);
 
     grain.uniforms.uTime.value = time;
-    updateLabels();
+    const showLabels = explode > 0.05 && !narrow.matches;
+    setLabelsShown(showLabels);
+    if (showLabels) updateLabels();
     composer.render(dt);
 
     // Adaptive quality: drop resolution first, then bloom, if frame rate falls under 40 fps.
@@ -249,6 +267,7 @@ export function startStage(o: StageOptions): Stage {
 
   resize();
   window.addEventListener('resize', resize);
+  narrow.addEventListener('change', resize);
   // Compile every shader behind the loader, so nothing hitches on first reveal.
   void renderer.compileAsync(scene, camera).then(() => requestAnimationFrame(frame));
 
