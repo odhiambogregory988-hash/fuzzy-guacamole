@@ -52,9 +52,11 @@ let changes: MarkChange[] = [];
 let log: LogEntry[] = [];
 let nextId = 1;
 let officer: string = OFFICERS[0].name;
+let silent = false;
 const listeners = new Set<() => void>();
 
 const emit = (): void => {
+  if (silent) return;
   listeners.forEach((fn) => fn());
 };
 
@@ -171,21 +173,70 @@ export function resetDemo(): void {
   changes = [];
   log = [];
   nextId = 1;
-  record('System', 'Demo data loaded', `${students.length} students, ${Object.keys(UNITS).length} units`, 'Ready');
-  const first = missingEntries()[0];
-  if (first) {
-    const s = findStudent(first.reg);
-    if (s) {
-      const field: MarkField = s.marks[first.unit].cat === null ? 'cat' : 'exam';
+  silent = true;
+  try {
+    record('System', 'Demo data loaded', `${students.length} students, ${Object.keys(UNITS).length} units`, 'Ready');
+
+    // Two pending proposals so the approval queue is populated for the demo.
+    const gaps = missingEntries();
+    const catGap = gaps.find((m) => m.part !== 'Exam');
+    if (catGap) {
       proposeChange({
-        reg: first.reg,
-        unit: first.unit,
-        field,
-        value: field === 'cat' ? 17 : 52,
+        reg: catGap.reg,
+        unit: catGap.unit,
+        field: 'cat',
+        value: 17,
         reason: "Lecturer's mark sheet received by email",
         requestedBy: 'Assistant',
       });
     }
+    const examGap = gaps.find((m) => m !== catGap && m.part !== 'CAT');
+    if (examGap) {
+      proposeChange({
+        reg: examGap.reg,
+        unit: examGap.unit,
+        field: 'exam',
+        value: 52,
+        reason: 'Unit lecturer confirmed the missing exam mark',
+        requestedBy: 'Assistant',
+      });
+    }
+
+    // A short approval/rejection history so the activity log and decided table are alive.
+    const completeInput = (field: MarkField): ProposalInput | null => {
+      for (const s of students) {
+        for (const u of PROGRAMMES[s.programme].units) {
+          const mark = s.marks[u][field];
+          const max = FIELD_RULES[field].max;
+          if (mark === null || mark >= max) continue;
+          return {
+            reg: s.reg,
+            unit: u,
+            field,
+            value: Math.min(max, mark + (field === 'cat' ? 2 : 3)),
+            reason:
+              field === 'cat'
+                ? 'Moderation review completed'
+                : 'Lecturer requested a re-check without a signed mark sheet',
+            requestedBy: 'Assistant',
+          };
+        }
+      }
+      return null;
+    };
+
+    const approvedInput = completeInput('cat');
+    if (approvedInput) {
+      const r = proposeChange(approvedInput);
+      if (r.ok) decide(r.value.id, 'approve');
+    }
+    const rejectedInput = completeInput('exam');
+    if (rejectedInput) {
+      const r = proposeChange(rejectedInput);
+      if (r.ok) decide(r.value.id, 'reject');
+    }
+  } finally {
+    silent = false;
   }
   emit();
 }

@@ -8,9 +8,26 @@
   <link rel="icon" href="/maseno-logo.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet" />
+  <!-- Non-blocking font load: the demo keeps working offline with the fallback stacks. -->
+  <link
+    rel="preload"
+    as="style"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap"
+    onload="this.onload=null;this.rel='stylesheet'"
+  />
+  <noscript>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet" />
+  </noscript>
 </head>
 <body>
+  <div id="boot" class="boot" role="status" aria-live="polite">
+    <div class="boot-card">
+      <img src="/maseno-logo.svg" alt="" width="54" height="54" />
+      <p class="kicker">Maseno University · Examinations Office</p>
+      <h1>Preparing the live records room…</h1>
+      <div class="boot-bar"><span></span></div>
+    </div>
+  </div>
   <canvas id="stage" class="stage-canvas" aria-hidden="true"></canvas>
 
   <div class="page">
@@ -37,6 +54,7 @@
         <label class="signin">Officer
           <select id="officer" aria-label="Signed in officer"></select>
         </label>
+        <button id="soundToggle" class="sound-toggle" type="button" aria-pressed="true" title="Mute demo sounds">Sound on</button>
       </div>
     </header>
 
@@ -74,6 +92,10 @@
 
           <div id="labels" class="labels"></div>
           <svg id="leaders" class="leaders" aria-hidden="true"></svg>
+          <div id="webglFallback" class="webgl-fallback" hidden>
+            <p><b>3D preview unavailable on this device.</b></p>
+            <p class="muted">The workspace below still works. For the full visual demo, open this page in an updated browser with WebGL enabled.</p>
+          </div>
         </div>
       </section>
 
@@ -84,8 +106,33 @@
               <p class="kicker">Workspace</p>
               <h2 id="pageTitle">Dashboard</h2>
             </div>
-            <p class="muted">Demo records only. Nothing here changes a real result.</p>
+            <div class="ws-head-side">
+              <p class="muted">Demo records only. Nothing here changes a real result.</p>
+              <button id="walkthroughBtn" class="walkthrough-toggle" type="button" aria-expanded="false" aria-controls="walkthroughPanel">Walkthrough</button>
+            </div>
           </div>
+
+          <aside id="walkthroughPanel" class="walkthrough-panel" aria-labelledby="walkthroughTitle" hidden>
+            <div class="walkthrough-head">
+              <div>
+                <p class="kicker">Workspace tour</p>
+                <h3 id="walkthroughTitle">Guided walkthrough</h3>
+              </div>
+              <div class="walkthrough-meta">
+                <span id="walkthroughProgress" class="walkthrough-progress">Step 1 of 5</span>
+                <button id="walkthroughClose" class="walkthrough-close" type="button" aria-label="Close walkthrough">×</button>
+              </div>
+            </div>
+            <ol id="walkthroughRail" class="walkthrough-rail" aria-label="Walkthrough steps"></ol>
+            <div class="walkthrough-body">
+              <h4 id="walkthroughStepTitle"></h4>
+              <p id="walkthroughStepText" class="muted"></p>
+            </div>
+            <div class="walkthrough-actions">
+              <button class="btn ghost" id="resetDemoBtn" type="button">Reset demo data</button>
+              <button class="btn" id="walkthroughNext" type="button">Next step</button>
+            </div>
+          </aside>
 
           <section data-view-panel="dashboard" class="panel">
             <div class="stats">
@@ -93,6 +140,31 @@
               <div class="stat"><b id="stMiss">0</b><span>Missing entries</span></div>
               <div class="stat"><b id="stPend">0</b><span>Waiting for approval</span></div>
               <div class="stat"><b id="stDone">0</b><span>Changes approved</span></div>
+            </div>
+
+            <div class="dash-grid">
+              <div class="dash-card dash-chart">
+                <div class="dash-card-head">
+                  <h3>Missing marks by unit</h3>
+                  <span id="chartMeta" class="muted"></span>
+                </div>
+                <div id="unitChart" class="bar-chart" aria-label="Missing marks by unit"></div>
+              </div>
+              <div class="dash-card dash-completion">
+                <h3>Completion rate</h3>
+                <div id="completionRing" class="ring" role="img" aria-label="Completion rate">
+                  <div class="ring-center"><b>0%</b><span>complete</span></div>
+                </div>
+                <p id="completionNote" class="muted"></p>
+              </div>
+              <div class="dash-card dash-pending">
+                <h3>Awaiting approval</h3>
+                <div id="dashPending"></div>
+              </div>
+              <div class="dash-card dash-activity">
+                <h3>Recent activity</h3>
+                <div id="dashActivity" class="mini-log"></div>
+              </div>
             </div>
 
             <h3>Ask the assistant</h3>
@@ -149,6 +221,20 @@
     <footer class="site-footer">
       <span>Maseno University Examinations Office · Demo prototype with fake data.</span>
     </footer>
+  </div>
+
+  <div id="scanOverlay" class="scan-overlay" aria-hidden="true">
+    <div class="scan-card" role="status" aria-live="polite">
+      <p class="kicker">Live scan</p>
+      <h3>Checking every record…</h3>
+      <div class="scan-bar"><span id="scanBar"></span></div>
+      <div class="scan-stats">
+        <div><b id="scanStudents">0</b><span>students checked</span></div>
+        <div><b id="scanUnits">0</b><span>units scanned</span></div>
+        <div><b id="scanGaps">0</b><span>gaps found</span></div>
+      </div>
+      <p id="scanStep" class="scan-step">Opening records…</p>
+    </div>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

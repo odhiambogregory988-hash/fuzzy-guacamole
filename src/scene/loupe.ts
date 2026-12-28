@@ -146,9 +146,11 @@ export function buildLoupe(): Loupe {
       for (const p of parts) {
         const delay = (1 - p.order) * 0.42; // top parts leave first, come back last
         const t = ease((amount - delay) / 0.58);
-        const pos = p.base.clone().addScaledVector(p.lift, t);
-        p.mesh.position.copy(pos);
-        p.edges.position.copy(pos);
+        const x = p.base.x + p.lift.x * t;
+        const y = p.base.y + p.lift.y * t;
+        const z = p.base.z + p.lift.z * t;
+        p.mesh.position.set(x, y, z);
+        p.edges.position.set(x, y, z);
       }
     },
     setBlueprint(on: boolean): void {

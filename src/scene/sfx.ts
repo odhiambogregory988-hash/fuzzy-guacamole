@@ -2,14 +2,25 @@
 export class Sfx {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
+  private _muted = false;
+
+  get muted(): boolean {
+    return this._muted;
+  }
+
+  setMuted(muted: boolean): void {
+    this._muted = muted;
+  }
 
   unlock(): void {
+    if (this._muted) return;
     if (!this.ctx) this.ctx = new AudioContext();
     void this.ctx.resume();
   }
 
   /** A filtered noise click, fired on motion beats. */
   tick(): void {
+    if (this._muted) return;
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     if (!this.noise) this.noise = makeNoise(ctx);
@@ -33,6 +44,7 @@ export class Sfx {
 
   /** A short rising chime for a completed scan. */
   chime(): void {
+    if (this._muted) return;
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const osc = ctx.createOscillator();

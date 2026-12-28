@@ -1,4 +1,4 @@
-import { FIELD_RULES, OFFICERS, UNITS } from '../data/seed';
+import { FIELD_RULES, OFFICERS, PROGRAMMES, UNITS } from '../data/seed';
 import { getChanges, getLog, getOfficer, getStudents, missingEntries, pendingCount } from '../state/store';
 import { reportHTML, studentHTML, unitHTML } from './reports';
 import { $, empty, esc, fmtTime, pill, table } from './html';
@@ -15,6 +15,78 @@ const TITLES: Record<View, string> = {
 };
 
 let current: View = 'dashboard';
+
+const prefersReduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const countFrames = new WeakMap<HTMLElement, number>();
+const countTargets = new WeakMap<HTMLElement, number>();
+
+function countTo(el: HTMLElement, target: number): void {
+  if (countTargets.get(el) === target) return;
+  countTargets.set(el, target);
+  const from = Number(el.textContent) || 0;
+  const oldFrame = countFrames.get(el);
+  if (oldFrame) cancelAnimationFrame(oldFrame);
+  if (from === target || prefersReduced()) {
+    el.textContent = String(target);
+    countFrames.delete(el);
+    return;
+  }
+  const start = performance.now();
+  const duration = 450;
+  const tick = (now: number): void => {
+    const p = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = String(Math.round(from + (target - from) * eased));
+    if (p < 1) {
+      countFrames.set(el, requestAnimationFrame(tick));
+    } else {
+      el.textContent = String(target);
+      countFrames.delete(el);
+    }
+  };
+  countFrames.set(el, requestAnimationFrame(tick));
+}
+
+const ringFrames = new WeakMap<HTMLElement, number>();
+
+function setRingValue(el: HTMLElement, value: number): void {
+  el.style.setProperty('--p', String(value));
+  el.setAttribute('aria-label', `Completion rate ${value} percent`);
+  const label = el.querySelector<HTMLElement>('b');
+  if (label) label.textContent = `${value}%`;
+}
+
+function animateRing(el: HTMLElement, target: number): void {
+  if (el.dataset.target === String(target)) return;
+  el.dataset.target = String(target);
+  const from = Number(el.dataset.value ?? '0');
+  const oldFrame = ringFrames.get(el);
+  if (oldFrame) cancelAnimationFrame(oldFrame);
+  if (from === target || prefersReduced()) {
+    el.dataset.value = String(target);
+    setRingValue(el, target);
+    ringFrames.delete(el);
+    return;
+  }
+  const start = performance.now();
+  const duration = 550;
+  const tick = (now: number): void => {
+    const p = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    const value = Math.round(from + (target - from) * eased);
+    el.dataset.value = String(value);
+    setRingValue(el, value);
+    if (p < 1) {
+      ringFrames.set(el, requestAnimationFrame(tick));
+    } else {
+      el.dataset.value = String(target);
+      setRingValue(el, target);
+      ringFrames.delete(el);
+    }
+  };
+  ringFrames.set(el, requestAnimationFrame(tick));
+}
 
 export function setView(view: View): void {
   current = view;
@@ -45,11 +117,13 @@ export function renderAll(): void {
   badge.hidden = pending === 0;
 
   const miss = missingEntries();
-  $('#stGaps').textContent = String(new Set(miss.map((m) => m.reg)).size);
+  countTo($('#stGaps'), new Set(miss.map((m) => m.reg)).size);
   $('#stGapsSub').textContent = `of ${getStudents().length} students`;
-  $('#stMiss').textContent = String(miss.length);
-  $('#stPend').textContent = String(pending);
-  $('#stDone').textContent = String(getChanges().filter((c) => c.status === 'approved').length);
+  countTo($('#stMiss'), miss.length);
+  countTo($('#stPend'), pending);
+  countTo($('#stDone'), getChanges().filter((c) => c.status === 'approved').length);
+
+  if (current === 'dashboard') renderDashboard();
 
   switch (current) {
     case 'student': {
@@ -73,6 +147,71 @@ export function renderAll(): void {
       break;
     case 'dashboard':
       break;
+  }
+}
+
+function renderDashboard(): void {
+  const miss = missingEntries();
+  const students = getStudents();
+
+  const counts = Object.keys(UNITS)
+    .map((unit) => ({ unit, name: UNITS[unit], count: miss.filter((m) => m.unit === unit).length }))
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count);
+  const max = counts[0]?.count ?? 1;
+  const chart = document.querySelector<HTMLElement>('#unitChart');
+  if (chart) {
+    chart.innerHTML = counts.length
+      ? counts
+          .map(
+            (entry) => `<div class="bar-row" title="${esc(entry.unit)} · ${esc(entry.name)}: ${entry.count} missing">
+              <span class="bar-label">${esc(entry.unit)}</span>
+              <span class="bar-track"><span class="bar-fill" style="--w:${Math.max(10, (entry.count / max) * 100).toFixed(1)}%"></span></span>
+              <span class="bar-value">${entry.count}</span>
+            </div>`,
+          )
+          .join('')
+      : empty('No missing marks.');
+  }
+  const chartMeta = document.querySelector<HTMLElement>('#chartMeta');
+  if (chartMeta) chartMeta.textContent = `${miss.length} missing in ${counts.length} units`;
+
+  let totalMarks = 0;
+  for (const s of students) totalMarks += PROGRAMMES[s.programme].units.length * 2;
+  const completion = totalMarks ? Math.round(((totalMarks - miss.length) / totalMarks) * 100) : 100;
+  const ring = document.querySelector<HTMLElement>('#completionRing');
+  if (ring) animateRing(ring, completion);
+  const completionNote = document.querySelector<HTMLElement>('#completionNote');
+  if (completionNote) completionNote.textContent = `${totalMarks - miss.length} of ${totalMarks} CAT + exam marks recorded`;
+
+  const pendingList = document.querySelector<HTMLElement>('#dashPending');
+  if (pendingList) {
+    const pending = getChanges().filter((c) => c.status === 'pending').slice(0, 3);
+    pendingList.innerHTML = pending.length
+      ? `<p class="pending-count"><b>${pending.length}</b> waiting for an officer</p>
+        <ul class="pending-list">${pending
+          .map(
+            (c) =>
+              `<li><b>${esc(c.studentName)}</b><span class="muted">${esc(c.reg)} · ${esc(c.unit)} · ${esc(FIELD_RULES[c.field].label)}</span></li>`,
+          )
+          .join('')}</ul>
+        <button class="btn ghost" type="button" data-go="approvals">Review queue</button>`
+      : empty('Nothing is waiting for approval.');
+  }
+
+  const activity = document.querySelector<HTMLElement>('#dashActivity');
+  if (activity) {
+    const entries = getLog().slice(0, 4);
+    activity.innerHTML = entries.length
+      ? entries
+          .map(
+            (entry) => `<div class="mini-log-row">
+              <span class="mini-log-dot" aria-hidden="true"></span>
+              <div><b>${esc(entry.action)}</b><small>${esc(entry.actor)} · ${fmtTime(entry.at)} · ${esc(entry.outcome)}</small></div>
+            </div>`,
+          )
+          .join('')
+      : empty('No activity yet.');
   }
 }
 

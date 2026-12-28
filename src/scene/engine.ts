@@ -25,6 +25,10 @@ export interface Stage {
   setBlueprint(on: boolean): void;
   /** true = take the object apart, null = follow the scroll again. */
   setTakeApart(on: boolean | null): void;
+  /** Pulses the 3D object while a full scan is running. */
+  setScanning(on: boolean): void;
+  /** Resolves when shaders are compiled and the first frame is scheduled. */
+  ready: Promise<void>;
 }
 
 interface Cue {
@@ -154,16 +158,16 @@ export function startStage(o: StageOptions): Stage {
     o.leaderLayer.classList.toggle('show', on);
   };
 
-  // Cursor drives the studio and the object's tilt
-  let targetPX = 0;
-  let targetPY = 0;
+  // Pointer position is sampled once per animation frame, not on every event.
+  let rawPointerX = 0;
+  let rawPointerY = 0;
   let pointerX = 0;
   let pointerY = 0;
   window.addEventListener(
     'pointermove',
     (e) => {
-      targetPX = (e.clientX / window.innerWidth) * 2 - 1;
-      targetPY = (e.clientY / window.innerHeight) * 2 - 1;
+      rawPointerX = e.clientX;
+      rawPointerY = e.clientY;
     },
     { passive: true },
   );
@@ -176,12 +180,15 @@ export function startStage(o: StageOptions): Stage {
   };
   let explode = 0;
   let manual: number | null = null;
+  let scanGoal = 0;
+  let scanAmount = 0;
   let time = 0;
   let lastBeat = -1;
   let last = performance.now();
   let fpsAcc = 0;
   let fpsFrames = 0;
   const tmp = new THREE.Vector3();
+  const tmpEuler = new THREE.Euler();
   const damp = (k: number, dt: number): number => (o.reduced ? 1 : 1 - Math.exp(-dt * k));
 
   // Runs only while labels are visible: the story is on screen, the apart beat is active and the screen is wide.
@@ -216,9 +223,14 @@ export function startStage(o: StageOptions): Stage {
     const goal = manual ?? cue.explode;
     explode += (goal - explode) * k;
 
-    const kp = damp(3, dt);
+    // Sample pointer once per frame; constant damping feels consistent at any frame rate.
+    const targetPX = (rawPointerX / size.w) * 2 - 1;
+    const targetPY = (rawPointerY / size.h) * 2 - 1;
+    const kp = o.reduced ? 0.5 : 0.15;
     pointerX += (targetPX - pointerX) * kp;
     pointerY += (targetPY - pointerY) * kp;
+
+    scanAmount += (scanGoal - scanAmount) * damp(6, dt);
 
     time += dt * live.timeScale;
     const beat = Math.floor(time * 6);
@@ -226,12 +238,15 @@ export function startStage(o: StageOptions): Stage {
     lastBeat = beat;
 
     const motion = o.reduced ? 0 : 1;
-    loupe.root.rotation.set(
+    tmpEuler.set(
       pointerY * 0.35 + Math.sin(time * 0.37) * 0.04 * motion,
       pointerX * 0.6 + Math.sin(time * 0.5) * 0.18 * motion,
-      0,
+      0
     );
-    scene.environmentRotation.set(pointerY * 0.45, -pointerX * 0.8, 0);
+    loupe.root.rotation.copy(tmpEuler);
+    scene.environmentRotation.copy(tmpEuler.set(pointerY * 0.45, -pointerX * 0.8, 0));
+    loupe.root.scale.setScalar(1 + scanAmount * 0.035 * Math.sin(time * 9) * motion);
+    bloom.strength = 0.35 + scanAmount * 0.45;
     loupe.setExplode(explode);
 
     // Frame by size, not distance: "fit N mm on screen" works on a phone and a monitor alike.
@@ -269,12 +284,21 @@ export function startStage(o: StageOptions): Stage {
   window.addEventListener('resize', resize);
   narrow.addEventListener('change', resize);
   // Compile every shader behind the loader, so nothing hitches on first reveal.
-  void renderer.compileAsync(scene, camera).then(() => requestAnimationFrame(frame));
+  const ready = renderer
+    .compileAsync(scene, camera)
+    .catch(() => undefined)
+    .then(() => {
+      requestAnimationFrame(frame);
+    });
 
   return {
     setBlueprint: (on) => loupe.setBlueprint(on),
     setTakeApart: (on) => {
       manual = on === null ? null : on ? 1 : 0;
     },
+    setScanning: (on) => {
+      scanGoal = on ? 1 : 0;
+    },
+    ready,
   };
 }
