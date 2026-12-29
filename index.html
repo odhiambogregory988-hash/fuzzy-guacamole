@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Maseno University examinations office demo for finding missing marks and reviewing proposed changes." />
+  <meta name="theme-color" content="#0b1417" />
   <title>Maseno University · Examinations AI Employee (demo)</title>
   <link rel="icon" href="/maseno-logo.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -25,6 +26,7 @@
       <img src="/maseno-logo.svg" alt="" width="54" height="54" />
       <p class="kicker">Maseno University · Examinations Office</p>
       <h1>Preparing the live records room…</h1>
+      <div class="boot-skel" aria-hidden="true"><span class="sk sk-lg"></span><span class="sk"></span><span class="sk sk-short"></span></div>
       <div class="boot-bar"><span></span></div>
     </div>
   </div>
@@ -63,7 +65,7 @@
         <div class="story-stage">
           <div class="copy copy-hero" data-from="0" data-to="0.36">
             <p class="kicker">Examinations Office · Semester I 2026/2027</p>
-            <h1 id="storyTitle">Missing marks, found before the queue forms.</h1>
+            <h1 id="storyTitle">Missing marks, found <em>before the queue forms.</em></h1>
             <p class="lede">Ask in plain English. The assistant searches every result and lays out the gaps in a table. Nothing changes until an officer approves it.</p>
           </div>
           <div class="copy" data-from="0.36" data-to="0.7">
@@ -92,6 +94,31 @@
 
           <div id="labels" class="labels"></div>
           <svg id="leaders" class="leaders" aria-hidden="true"></svg>
+          <!-- Orbit-style floating cards (adapted from @floodesign Orbit Hero, vanilla implementation).
+               Decorative: revealed in the apart beat alongside the stage labels. -->
+          <div class="orbit-cards" aria-hidden="true">
+            <svg class="orbit-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <path d="M14 66 C 26 62, 38 56, 47 52" />
+              <path d="M86 66 C 74 62, 62 56, 53 52" />
+            </svg>
+            <div class="orbit-card orbit-left">
+              <span class="orbit-wave"><b></b><b></b><b></b><b></b><b></b></span>
+              <h4>Scan every record</h4>
+              <p>38 students · 8 units<br />checked in seconds.</p>
+            </div>
+            <div class="orbit-card orbit-right">
+              <span class="orbit-dots"><i></i><i></i><i></i><i class="plus">+</i></span>
+              <h4>Drafted, not saved</h4>
+              <p>An officer approves<br />every change.</p>
+            </div>
+            <div class="orbit-badge">
+              <svg viewBox="0 0 90 90">
+                <defs><path id="orbitCirc" d="M45 45m-36 0a36 36 0 1 1 72 0a36 36 0 1 1 -72 0" /></defs>
+                <text><textPath href="#orbitCirc" textLength="222">EXAMINATIONS OFFICE • LIVE RECORDS •</textPath></text>
+              </svg>
+              <span class="orbit-star">✦</span>
+            </div>
+          </div>
           <div id="webglFallback" class="webgl-fallback" hidden>
             <p><b>3D preview unavailable on this device.</b></p>
             <p class="muted">The workspace below still works. For the full visual demo, open this page in an updated browser with WebGL enabled.</p>
@@ -171,7 +198,7 @@
             <form id="askForm" class="ask-row" role="search">
               <label class="sr" for="askIn">Ask the assistant</label>
               <input id="askIn" type="text" autocomplete="off" placeholder="For example: Show students with missing marks in BIT 201" />
-              <button class="btn" type="submit">Ask</button>
+              <button class="btn" id="askBtn" type="submit">Ask</button>
             </form>
             <div class="chips" aria-label="Suggested questions">
               <button class="chip" type="button" data-chip="Show students with missing marks in BIT 201">Missing marks in BIT 201</button>
@@ -190,7 +217,8 @@
           <section data-view-panel="student" class="panel" hidden>
             <div class="form-row">
               <label for="regIn">Registration number</label>
-              <input id="regIn" type="text" placeholder="e.g. MSU/BIT/21/001" autocomplete="off" />
+              <input id="regIn" type="text" placeholder="e.g. MSU/BIT/21/001" autocomplete="off" aria-describedby="regHint" />
+              <p id="regHint" class="field-hint" role="status"></p>
             </div>
             <div id="studentOut"></div>
           </section>

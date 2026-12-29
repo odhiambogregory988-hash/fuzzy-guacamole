@@ -11,6 +11,9 @@ function previewCacheHeaders(): Plugin {
           'Cache-Control',
           path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
         );
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
         next();
       });
     },

@@ -251,9 +251,23 @@ function sendAsk(text: string): void {
   }, reduced ? 120 : 650);
 }
 
+const askBtn = $<HTMLButtonElement>('#askBtn');
+let askTickTimer = 0;
+function flashAskButton(): void {
+  askBtn.textContent = '✓ Received';
+  askBtn.classList.add('sent');
+  window.clearTimeout(askTickTimer);
+  askTickTimer = window.setTimeout(() => {
+    askBtn.textContent = 'Ask';
+    askBtn.classList.remove('sent');
+  }, 1400);
+}
+
 $<HTMLFormElement>('#askForm').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (!askInput.value.trim()) return;
   sendAsk(askInput.value);
+  flashAskButton();
 });
 
 // Navigation, chips, approvals and CSV: one delegated listener
@@ -299,7 +313,30 @@ document.addEventListener('change', (e) => {
   }
 });
 
-$<HTMLInputElement>('#regIn').addEventListener('input', renderAll);
+const regIn = $<HTMLInputElement>('#regIn');
+const regHint = $('#regHint');
+function updateRegHint(): void {
+  const value = regIn.value.trim();
+  regHint.className = 'field-hint';
+  regIn.removeAttribute('aria-invalid');
+  if (!value) {
+    regHint.textContent = 'Format: MSU/BIT/21/001';
+    return;
+  }
+  if (/^MSU\/[A-Z]{2,4}\/\d{2}\/\d{3}$/i.test(value)) {
+    regHint.classList.add('ok');
+    regHint.textContent = '✓ Format looks right';
+  } else {
+    regHint.classList.add('warn');
+    regHint.textContent = 'Use the full format, e.g. MSU/BIT/21/001';
+    regIn.setAttribute('aria-invalid', 'true');
+  }
+}
+regIn.addEventListener('input', () => {
+  renderAll();
+  updateRegHint();
+});
+updateRegHint();
 $<HTMLSelectElement>('#unitSel').addEventListener('change', renderAll);
 officerSelect.addEventListener('change', () => setOfficer(officerSelect.value));
 

@@ -76,6 +76,7 @@ Fonts are **placeholders** loaded non-blockingly from Google Fonts in `index.htm
 
 - **Site header:** utility row, logo/wordmark, primary nav, officer selector, sound toggle, mobile menu.
 - **3D stage:** fixed canvas; hero controls (Hold to scan with SVG progress ring, Take apart, Blueprint view); clickable stage labels and leader lines when apart.
+- **Orbit cards (decorative):** vanilla adaptation of the @floodesign Orbit Hero feel — two floating note cards with dashed connector lines and a rotating circular badge, revealed only in the apart beat alongside the stage labels, hidden under 900px. No React/Tailwind migration was done for this.
 - **Boot loader:** full-screen status panel shown until the 3D stage is ready (or 5 seconds elapse).
 - **WebGL fallback:** message in the story area when 3D fails; workspace remains usable.
 - **Scan overlay:** dark overlay with progress bar, live student/unit/gap counters and step status.
@@ -86,7 +87,9 @@ Fonts are **placeholders** loaded non-blockingly from Google Fonts in `index.htm
 - **Assistant:** ask form, suggestion chips, chat bubbles, thinking indicator with animated dots.
 - **Data display:** `.tbl-wrap` horizontal scroll container, tables, status pills, diff block.
 - **Approval cards:** status pill, student/unit detail, mark diff, confirmation checkbox, Approve and Reject buttons.
-- **Buttons:** `.btn` primary, `.btn.ghost` secondary, `.btn.danger` destructive. Disabled buttons reduce opacity to 0.45.
+- **Buttons:** `.btn` primary, `.btn.ghost` secondary, `.btn.danger` destructive. Disabled buttons reduce opacity to 0.45. All buttons squeeze to `scale(0.96)` while pressed (brightness-only under reduced motion). The Ask submit button briefly becomes `✓ Received` (`.btn.sent`) after sending.
+- **Field feedback:** the registration-number field shows a live hint under the input (`.field-hint`): muted format guidance, green `✓ Format looks right`, or amber correction with `aria-invalid`.
+- **Boot shimmer:** the boot loader shows skeleton blocks (`.boot-skel`) with a shimmer sweep so the layout never flashes blank.
 - **Toast:** dark bottom-centre status message, auto-hides after 3.2 seconds.
 - **Footer:** demo disclaimer.
 
