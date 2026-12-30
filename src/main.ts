@@ -46,14 +46,12 @@ let stage: Stage | null = null;
 // Three.js is the largest dependency. Load it after the workspace UI initialises so the
 // app is interactive sooner, and keep it in its own long-lived cache entry.
 async function initStage(): Promise<void> {
-  const boot = $('#boot');
   const fallback = document.querySelector<HTMLElement>('#webglFallback');
-  const hideBoot = (): void => boot.classList.add('done');
-  window.setTimeout(hideBoot, 5000);
   try {
     const { startStage } = await import('./scene/engine');
     const instance = startStage({
       canvas: $<HTMLCanvasElement>('#stage'),
+      story,
       labelLayer: $('#labels'),
       leaderLayer: $<SVGSVGElement>('#leaders'),
       progress,
@@ -65,10 +63,8 @@ async function initStage(): Promise<void> {
     if (scanRunning) instance.setScanning(true);
     if (apart) instance.setTakeApart(true);
     if (blueprint) instance.setBlueprint(true);
-    void instance.ready.catch(() => undefined).finally(hideBoot);
   } catch (err) {
     console.error('3D stage unavailable:', err);
-    hideBoot();
     if (fallback) fallback.hidden = false;
   }
 }
@@ -86,8 +82,16 @@ function updateStory(): void {
     el.style.transform = `translateY(${(1 - o) * 18}px)`;
   }
 }
-window.addEventListener('scroll', () => requestAnimationFrame(updateStory), { passive: true });
-window.addEventListener('resize', updateStory);
+let storyFrame = 0;
+function scheduleStoryUpdate(): void {
+  if (storyFrame) return;
+  storyFrame = requestAnimationFrame(() => {
+    storyFrame = 0;
+    updateStory();
+  });
+}
+window.addEventListener('scroll', scheduleStoryUpdate, { passive: true });
+window.addEventListener('resize', scheduleStoryUpdate);
 
 // Hold-to-scan: a 1.2 s hold with a progress ring. The hold is also the first gesture that unlocks sound.
 const holdBtn = $<HTMLButtonElement>('#holdBtn');
@@ -493,4 +497,8 @@ subscribe(renderAll);
 resetDemo();
 navigate('dashboard', false);
 updateStory();
-void initStage();
+const boot = $('#boot');
+window.requestAnimationFrame(() => {
+  boot.classList.add('done');
+  window.requestAnimationFrame(() => void initStage());
+});

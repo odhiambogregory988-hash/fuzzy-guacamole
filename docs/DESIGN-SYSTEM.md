@@ -77,7 +77,7 @@ Fonts are **placeholders** loaded non-blockingly from Google Fonts in `index.htm
 - **Site header:** utility row, logo/wordmark, primary nav, officer selector, sound toggle, mobile menu.
 - **3D stage:** fixed canvas; hero controls (Hold to scan with SVG progress ring, Take apart, Blueprint view); clickable stage labels and leader lines when apart.
 - **Orbit cards (decorative):** vanilla adaptation of the @floodesign Orbit Hero feel — two floating note cards with dashed connector lines and a rotating circular badge, revealed only in the apart beat alongside the stage labels, hidden under 900px. No React/Tailwind migration was done for this.
-- **Boot loader:** full-screen status panel shown until the 3D stage is ready (or 5 seconds elapse).
+- **Boot loader:** brief full-screen status panel; it dismisses as soon as the workspace is initialized while the 3D stage loads in the background.
 - **WebGL fallback:** message in the story area when 3D fails; workspace remains usable.
 - **Scan overlay:** dark overlay with progress bar, live student/unit/gap counters and step status.
 - **Workspace header:** page title + demo-data note + Walkthrough toggle.
