@@ -51,8 +51,8 @@ Browser
 2. `main.ts` initialises units, subscribes rendering to the store, resets the demo data and renders Dashboard.
 3. `initStage()` dynamically imports `src/scene/engine.ts` so Three.js stays out of the initial app script.
 4. `startStage()` builds the renderer, studio environment, loupe and post-processing chain, then compiles shaders (`compileAsync`).
-5. The boot overlay is dismissed when the stage is ready, or after a 5-second safety timeout. If the import fails or WebGL throws, the fallback notice is shown and the workspace remains usable.
-6. The 3D loop stops doing GPU work once the story is scrolled off screen (`progress > 1.02`).
+5. The boot overlay is dismissed as soon as the workspace is initialized; the 3D stage continues loading in the background. If the import fails or WebGL throws, the fallback notice is shown and the workspace remains usable.
+6. The 3D render loop runs only while the story is visible and the document is active. It pauses when the story leaves view and resumes when the user returns.
 
 ### Assistant question
 

@@ -12,6 +12,7 @@ import type { Sfx } from './sfx';
 
 export interface StageOptions {
   canvas: HTMLCanvasElement;
+  story: HTMLElement;
   labelLayer: HTMLElement;
   leaderLayer: SVGSVGElement;
   /** Raw scroll progress: 0 at the top of the story, 1 at its end. Above 1 the story is off screen. */
@@ -187,6 +188,9 @@ export function startStage(o: StageOptions): Stage {
   let last = performance.now();
   let fpsAcc = 0;
   let fpsFrames = 0;
+  let storyVisible = !('IntersectionObserver' in window);
+  let running = false;
+  let frameId = 0;
   const tmp = new THREE.Vector3();
   const tmpEuler = new THREE.Euler();
   const damp = (k: number, dt: number): number => (o.reduced ? 1 : 1 - Math.exp(-dt * k));
@@ -202,14 +206,16 @@ export function startStage(o: StageOptions): Stage {
   };
 
   const frame = (now: number): void => {
-    requestAnimationFrame(frame);
+    frameId = 0;
+    if (!running) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
 
     const raw = o.progress();
     if (raw > 1.02) {
-      // story is off screen: skip the GPU work and hide the labels
+      // The final copy has faded; avoid rendering until the story leaves view.
       setLabelsShown(false);
+      frameId = requestAnimationFrame(frame);
       return;
     }
 
@@ -278,17 +284,42 @@ export function startStage(o: StageOptions): Stage {
         }
       }
     }
+    if (running) frameId = requestAnimationFrame(frame);
+  };
+
+  const startAnimation = (): void => {
+    if (running || !storyVisible || document.hidden) return;
+    running = true;
+    last = performance.now();
+    frameId = requestAnimationFrame(frame);
+  };
+  const stopAnimation = (): void => {
+    running = false;
+    cancelAnimationFrame(frameId);
+    frameId = 0;
+  };
+  const updateAnimationVisibility = (): void => {
+    if (storyVisible && !document.hidden) startAnimation();
+    else stopAnimation();
   };
 
   resize();
   window.addEventListener('resize', resize);
   narrow.addEventListener('change', resize);
-  // Compile every shader behind the loader, so nothing hitches on first reveal.
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      storyVisible = entry.isIntersecting;
+      updateAnimationVisibility();
+    });
+    observer.observe(o.story);
+  }
+  document.addEventListener('visibilitychange', updateAnimationVisibility);
+  // Compile shaders asynchronously after the workspace is visible to avoid a first-frame hitch.
   const ready = renderer
     .compileAsync(scene, camera)
     .catch(() => undefined)
     .then(() => {
-      requestAnimationFrame(frame);
+      updateAnimationVisibility();
     });
 
   return {

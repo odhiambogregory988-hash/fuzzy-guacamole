@@ -28,7 +28,7 @@ npm run build      # type check + production build
 - `src/ui/` renders the workspace views.
 
 ## Caching and performance
-- `npm run build` emits content-hashed files under `dist/assets/` and splits the app, 3D engine and Three.js into separate chunks. The 3D code loads after the workspace is ready, so Three.js does not block the first interaction.
+- `npm run build` emits content-hashed files under `dist/assets/` and splits the app, 3D engine and Three.js into separate chunks. The boot overlay dismisses when the workspace is initialized while the 3D stage loads in the background; its render loop pauses when the story is off-screen or the tab is hidden.
 - `npm run preview` applies production cache headers: `/assets/*` are `public, max-age=31536000, immutable`, while HTML and unhashed files use `no-cache` with ETag revalidation. Apply the same rules on the production host and enable gzip or Brotli compression there.
 - Demo records, approvals and the activity log live in memory only. There is no service worker or browser storage cache, so a reload restores the seeded state.
 
